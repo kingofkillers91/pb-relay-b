@@ -20,7 +20,7 @@ on:
         default: ""
 
 concurrency:
-  group: relay-fs-${{ inputs.shard }}
+  group: relay-fs-${{ inputs.plan }}-${{ inputs.shard }}
   cancel-in-progress: false
 
 jobs:
