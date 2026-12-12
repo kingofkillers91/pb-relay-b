@@ -464,7 +464,7 @@ def main():
         meta = jobs[key]
         name = re.sub(r'["\r\n]', "_", meta["name"])
         size = meta["size"]
-        if size > 10 * 1024 ** 3:
+        if size > 17 * 1024 ** 3:   # ranges serve >10 GB fine; only the zip API is capped
             log(f"{key} {size / 1e9:.2f} GB exceeds the 10 GB API limit, skipping")
             state[key] = {"status": "too_big"}
             continue
