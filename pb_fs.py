@@ -28,6 +28,7 @@ NTFY = "https://ntfy.sh/pbmerge-46c424d109c089ea"
 CSV_URL = os.environ.get("PB_CSV_URL", "https://pixeldrain.com/api/file/TDV4DgRZ?download")
 DONE_URL = "https://raw.githubusercontent.com/kingofkillers91/pb-relay/main/done.txt"
 QUARANTINE_URL = "https://raw.githubusercontent.com/kingofkillers91/pb-relay/main/quarantine.txt"
+LOCKED_URL = "https://raw.githubusercontent.com/btczguy-ux/pb-relay-b/main/locked.txt"
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
 SHARD_N = int(os.environ.get("SHARD_N", "2"))
@@ -427,9 +428,12 @@ def main():
     else:
         keys = [k for k in jobs if sum(k.encode()) % MOD == IDX]
     keys.sort(key=lambda k: jobs[k]["size"])
-    work = [k for k in keys if k not in seen and state.get(k, {}).get("status") != "ok"]
+    locked = load_locked()
+    # touching a flagged file resets its decay timer, so they are skipped outright
+    work = [k for k in keys
+            if k not in seen and k not in locked and state.get(k, {}).get("status") != "ok"]
     log(f"{len(jobs)} files in manifest, shard has {len(keys)}, {len(work)} to do, "
-        f"{len(seen)} skipped (done+quarantine)")
+        f"{len(seen)} skipped (done+quarantine), {len(locked)} flagged (captcha)")
     if not work:
         return 0
 
