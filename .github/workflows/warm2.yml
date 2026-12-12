@@ -1,0 +1,21 @@
+name: warm2
+on:
+  workflow_dispatch:
+    inputs:
+      keys:
+        description: space separated pixeldrain file ids
+        required: false
+        default: "ARd5oDrs"
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: render viewer pages in chrome from this runner ip
+        shell: bash
+        run: |
+          echo "egress: $(curl -s --max-time 10 https://api.ipify.org)"
+          for k in ${{ github.event.inputs.keys }}; do
+            timeout 40 google-chrome --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage --virtual-time-budget=8000 --user-data-dir=/tmp/cd-$k --dump-dom "https://pixeldrain.com/u/$k" > /tmp/page-$k.html 2>/dev/null || true
+            echo "viewed $k ($(wc -c < /tmp/page-$k.html) bytes)"
+          done
