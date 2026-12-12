@@ -1,0 +1,68 @@
+name: relay-fs
+
+on:
+  workflow_dispatch:
+    inputs:
+      subs:
+        description: "lanes per shard"
+        default: "12"
+      shard:
+        description: "which of the 6 hash shards this batch owns"
+        default: "2"
+      minutes:
+        description: "how long each runner works before rotating"
+        default: "300"
+      shard_m:
+        description: "total hash shards across all repos"
+        default: "12"
+      plan:
+        description: "plans/ prefix; when set each worker takes plans/<prefix>_<shard>_<sub>_<k>.txt"
+        default: ""
+
+concurrency:
+  group: relay-fs-${{ inputs.shard }}
+  cancel-in-progress: false
+
+jobs:
+  relay:
+    name: filester shard ${{ inputs.shard }} sub ${{ matrix.sub }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        sub: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet requests
+      # three workers per runner is the measured optimum: filester scales ingest per
+      # source IP, and six streams on one IP halve it (679 -> 379 GB/h).
+      # PB_NO_ZIP: locked files fall back to pixeldrain's zip route at ~1 MB/s and eat
+      # a lane for the full 90-minute budget, so skip them and keep lanes on open files
+      - env:
+          FILESTER_TOKEN: ${{ secrets.FILESTER_TOKEN }}
+          PB_NO_ZIP: "1"
+          # each pool reads the plans that live in its own repo
+          PB_PLAN_BASE: https://raw.githubusercontent.com/${{ github.repository }}/main/plans
+          SUBS: ${{ inputs.subs }}
+          SHARD_N: ${{ inputs.shard }}
+          SHARD_M: ${{ inputs.shard_m }}
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          export PB_STAGE=/mnt/pbstage
+          mkdir -p "$PB_STAGE" 2>/dev/null || export PB_STAGE=/tmp
+          P="${{ inputs.plan }}"
+          if [ -n "$P" ]; then
+            PB_PLAN="${P}_${{ inputs.shard }}_${{ matrix.sub }}_0.txt" SUB_R=${{ matrix.sub }} python -u pb_fs.py &
+            PB_PLAN="${P}_${{ inputs.shard }}_${{ matrix.sub }}_1.txt" SUB_R=$(( ${{ matrix.sub }} + 4 )) python -u pb_fs.py &
+            PB_PLAN="${P}_${{ inputs.shard }}_${{ matrix.sub }}_2.txt" SUB_R=$(( ${{ matrix.sub }} + 8 )) python -u pb_fs.py &
+          else
+            SUB_R=${{ matrix.sub }} python -u pb_fs.py &
+            SUB_R=$(( ${{ matrix.sub }} + 4 )) python -u pb_fs.py &
+            SUB_R=$(( ${{ matrix.sub }} + 8 )) python -u pb_fs.py &
+          fi
+          wait
