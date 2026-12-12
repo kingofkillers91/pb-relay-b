@@ -1,21 +1,14 @@
 name: probe
-on:
-  workflow_dispatch:
-    inputs:
-      keys:
-        description: space separated pixeldrain file ids
-        required: true
-        default: "ARd5oDrs FCyPyHhU etnkH7wv 4fuEf5EH ZuTHtvCh efVsuZmo ocqPhAHf"
+on: workflow_dispatch
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     steps:
-      - name: who am i and what do the files answer
+      - name: probe pixeldrain from a runner IP
         run: |
-          echo "egress: $(curl -s --max-time 10 https://api.ipify.org)"
-          for k in ${{ github.event.inputs.keys }}; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -r 0-1023 "https://cdn.pixeldrain.eu.cc/$k?download")
-            direct=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -r 0-1023 "https://pixeldrain.com/api/file/$k?download")
-            echo "$k mirror=$code direct=$direct"
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36"
+          for K in UhfjpcXk SkfmiFgS; do
+            code=$(curl -s -o /tmp/b -w "%{http_code}" -A "$UA" --max-time 40 -r 0-1023 "https://pixeldrain.com/api/file/$K")
+            echo "$K -> $code $(head -c 60 /tmp/b | tr -d '\n')"
           done
+          echo "ip: $(curl -s https://api.ipify.org)"
