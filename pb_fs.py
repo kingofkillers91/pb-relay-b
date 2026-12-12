@@ -99,6 +99,22 @@ def seen_keys():
     return keys
 
 
+def load_locked():
+    """Keys answering file_rate_limited_captcha_required: never touch them.
+
+    Each request to a flagged file restarts its decay timer, so a worker that keeps
+    trying keeps the file locked forever. Skipping is what makes waiting work.
+    """
+    try:
+        r = requests.get(LOCKED_URL + f"?cb={int(time.time())}", timeout=30,
+                         headers={"User-Agent": UA})
+        if r.ok:
+            return {ln.strip() for ln in r.text.splitlines() if ln.strip()}
+    except Exception as exc:
+        log(f"locked.txt read failed: {exc}")
+    return set()
+
+
 def manifest():
     r = requests.get(CSV_URL, timeout=120)
     r.raise_for_status()
