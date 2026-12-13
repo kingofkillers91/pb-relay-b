@@ -29,7 +29,7 @@ CSV_URL = os.environ.get("PB_CSV_URL", "https://pixeldrain.com/api/file/TDV4DgRZ
 DONE_URL = "https://raw.githubusercontent.com/kingofkillers91/pb-relay/main/done.txt"
 QUARANTINE_URL = "https://raw.githubusercontent.com/kingofkillers91/pb-relay/main/quarantine.txt"
 LOCKED_URL = os.environ.get("PB_LOCKED",
-                             "https://raw.githubusercontent.com/kingofkillers91/pb-relay/main/locked.txt")
+                             "https://raw.githubusercontent.com/kingofkillers91/pb-relay-b/main/locked.txt")
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
 SHARD_N = int(os.environ.get("SHARD_N", "2"))
@@ -60,7 +60,20 @@ def log(msg):
     print(time.strftime("%H:%M:%S"), msg, flush=True)
 
 
+EVENTS = os.environ.get("PB_EVENTS", os.path.expanduser("~/pb_events.log"))
+
+
 def notify(line):
+    """Local event file first: it is the only progress record that cannot be lost.
+
+    ntfy rate-limits to silence when traffic is heavy, and a monitor that trusts it
+    then reports a busy fleet as stalled.
+    """
+    try:
+        with open(EVENTS, "a") as fh:
+            fh.write(f"{int(time.time())}|{line}\n")
+    except Exception as exc:
+        log(f"    event file failed: {exc}")
     try:
         requests.post(NTFY, data=line.encode(),
                       headers={"User-Agent": "pb-fs"}, timeout=15)
