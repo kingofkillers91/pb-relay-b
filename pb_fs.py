@@ -28,7 +28,8 @@ NTFY = "https://ntfy.sh/pbmerge-46c424d109c089ea"
 CSV_URL = os.environ.get("PB_CSV_URL", "https://pixeldrain.com/api/file/TDV4DgRZ?download")
 DONE_URL = "https://raw.githubusercontent.com/kingofkillers91/pb-relay/main/done.txt"
 QUARANTINE_URL = "https://raw.githubusercontent.com/kingofkillers91/pb-relay/main/quarantine.txt"
-LOCKED_URL = "https://raw.githubusercontent.com/btczguy-ux/pb-relay-b/main/locked.txt"
+LOCKED_URL = os.environ.get("PB_LOCKED",
+                             "https://raw.githubusercontent.com/kingofkillers91/pb-relay/main/locked.txt")
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
 SHARD_N = int(os.environ.get("SHARD_N", "2"))
@@ -106,10 +107,11 @@ def load_locked():
     trying keeps the file locked forever. Skipping is what makes waiting work.
     """
     try:
-        r = requests.get(LOCKED_URL + f"?cb={int(time.time())}", timeout=30,
-                         headers={"User-Agent": UA})
-        if r.ok:
-            return {ln.strip() for ln in r.text.splitlines() if ln.strip()}
+        if LOCKED_URL.startswith("http"):
+            r = requests.get(LOCKED_URL + f"?cb={int(time.time())}", timeout=30,
+                             headers={"User-Agent": UA})
+            return {ln.strip() for ln in r.text.splitlines() if ln.strip()} if r.ok else set()
+        return {ln.strip() for ln in open(LOCKED_URL).read().splitlines() if ln.strip()}
     except Exception as exc:
         log(f"locked.txt read failed: {exc}")
     return set()
@@ -438,7 +440,8 @@ def main():
             "PB_PLAN_BASE",
             "https://raw.githubusercontent.com/kingofkillers91/pb-relay/main/plans")
         url = f"{pbase.rstrip('/')}/{plan}"
-        txt = requests.get(url, timeout=60).text
+        txt = (open(plan).read() if plan.startswith("/")
+               else requests.get(url, timeout=60).text)
         keys = [k for k in (x.strip() for x in txt.split()) if k in jobs]
         log(f"plan {plan}: {len(keys)} keys, {sum(jobs[k]['size'] for k in keys)/1e9:.0f} GB")
     else:
